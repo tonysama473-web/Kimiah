@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ultrasonic Radar</title>
+
+<style>
+body {
+  background: #001900;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+  color: white;
+  font-family: Arial;
+}
+canvas {
+  background: #001900;
+}
+button {
+  position: absolute;
+  top: 20px;
+  padding: 12px 25px;
+  font-size: 20px;
+  color: black;
+  background: #00ff00;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:hover {
+  background: #33ff33;
+}
+</style>
+
+</head>
+<body>
+<button id="connect">Connect to Arduino</button>
+<canvas id="radar" width="600" height="600"></canvas>
+
+<script>
+let port, reader;
+const canvas = document.getElementById("radar");
+const ctx = canvas.getContext("2d");
+
+let angle = 0;
+let distance = 0;
+
+document.getElementById("connect").onclick = async () => {
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    reader = port.readable.getReader();
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      const text = new TextDecoder().decode(value);
+      text.split("\n").forEach(line => {
+        if (line.includes(",")) {
+          const parts = line.trim().split(",");
+          angle = parseFloat(parts[0]);
+          distance = parseFloat(parts[1]);
+        }
+      });
+
+      drawRadar();
+    }
+  } catch (e) {
+    alert("Browser blocked access. Use Chrome or Edge.");
+  }
+};
+
+function drawRadar() {
+  ctx.clearRect(0, 0, 600, 600);
+  ctx.save();
+  ctx.translate(300, 300);
+
+  // radar background
+  ctx.strokeStyle = "#00FF00";
+  ctx.lineWidth = 2;
+
+  for (let r = 100; r <= 300; r += 100) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI, false);
+    ctx.stroke();
+  }
+
+  // sweep line
+  ctx.beginPath();
+  let x = Math.cos(angle * Math.PI / 180) * 300;
+  let y = Math.sin(angle * Math.PI / 180) * 300;
+  ctx.moveTo(0, 0);
+  ctx.lineTo(x, y);
+  ctx.stroke();
+
+  // object dot
+  if (distance > 0 && distance < 200) {
+    let r = distance * 1.5;
+    let px = Math.cos(angle * Math.PI / 180) * r;
+    let py = Math.sin(angle * Math.PI / 180) * r;
+
+    ctx.fillStyle = "#00FF00";
+    ctx.beginPath();
+    ctx.arc(px, py, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+</script>
+</body>
+</html>
